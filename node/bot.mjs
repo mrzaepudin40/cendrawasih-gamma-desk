@@ -163,18 +163,33 @@ export async function tick() {
     // order was rejected volume_cap while $2.5k chunks filled), and taker
     // fees run 10 bps, so every rebalance is chunked: same fee, no rejects,
     // and the fill count the race requires comes naturally.
-    const maxChunk = Number(process.env.MAX_CHUNK || '2500');
+    let maxChunk = Number(process.env.MAX_CHUNK || '2500');
     if (delta > 0) {
       let remaining = delta;
-      while (remaining > 50) {
+      let attempts = 0;
+      while (remaining > 50 && attempts < 40) {
+        attempts += 1;
         const chunk = Math.min(maxChunk, remaining);
-        remaining -= chunk;
-        await placeOrder(state, {
-          symbol,
-          side: 'buy',
-          type: 'market',
-          notional: chunk.toFixed(2),
-        });
+        try {
+          await placeOrder(state, {
+            symbol,
+            side: 'buy',
+            type: 'market',
+            notional: chunk.toFixed(2),
+          });
+          remaining -= chunk;
+        } catch (err) {
+          // The book cap moves with visible size (SOL rejected a chunk the
+          // same size as earlier fills): halve and retry instead of dying
+          // mid-tick with the remaining symbols untraded.
+          if (/volume_cap/.test(err.message) && maxChunk > 200) {
+            maxChunk = Math.max(200, Math.floor(maxChunk / 2));
+            console.log(`  ${symbol} volume_cap: chunk cap -> $${maxChunk}, retrying`);
+            continue;
+          }
+          console.log(`  ${symbol} buy failed, continuing: ${err.message.slice(0, 160)}`);
+          break;
+        }
       }
     } else if (heldQty > 0) {
       const sellValue = Math.min(heldValue, Math.abs(delta));
@@ -190,7 +205,12 @@ export async function tick() {
             : remainingQty.toFixed(8)
           : (sellQtyTotal * (chunkValue / sellValue)).toFixed(8);
         if (Number(qty) <= 0) break;
-        await placeOrder(state, { symbol, side: 'sell', type: 'market', qty });
+        try {
+          await placeOrder(state, { symbol, side: 'sell', type: 'market', qty });
+        } catch (err) {
+          console.log(`  ${symbol} sell failed, continuing: ${err.message.slice(0, 160)}`);
+          break;
+        }
         remainingQty -= Number(qty);
         remainingValue -= chunkValue;
       }
