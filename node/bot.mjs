@@ -166,7 +166,7 @@ export async function tick() {
     const maxChunk = Number(process.env.MAX_CHUNK || '2500');
     if (delta > 0) {
       let remaining = delta;
-      while (remaining > 1) {
+      while (remaining > 50) {
         const chunk = Math.min(maxChunk, remaining);
         remaining -= chunk;
         await placeOrder(state, {
