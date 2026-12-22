@@ -1,0 +1,1 @@
+{"description":"Target-aware BTC/ETH/SOL momentum desk for the predicted.gg crypto race (paper trading).","engines":{"node":">=22"},"license":"MIT","name":"cendrawasih-gamma-desk","private":true,"scripts":{"bind":"node node/bind.mjs","test":"node --test tests/strategy.test.mjs","tick":"node node/bot.mjs"},"type":"module","version":"1.0.0"}
