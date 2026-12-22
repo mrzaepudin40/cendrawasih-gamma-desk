@@ -159,19 +159,40 @@ export async function tick() {
         `target $${targetNotional.toFixed(2)} delta $${delta.toFixed(2)}`,
     );
     if (Math.abs(delta) < band && exposure > 0) continue;
+    // The venue caps market orders against visible book size (a $10.7k BTC
+    // order was rejected volume_cap while $2.5k chunks filled), and taker
+    // fees run 10 bps, so every rebalance is chunked: same fee, no rejects,
+    // and the fill count the race requires comes naturally.
+    const maxChunk = Number(process.env.MAX_CHUNK || '2500');
     if (delta > 0) {
-      await placeOrder(state, {
-        symbol,
-        side: 'buy',
-        type: 'market',
-        notional: delta.toFixed(2),
-      });
+      let remaining = delta;
+      while (remaining > 1) {
+        const chunk = Math.min(maxChunk, remaining);
+        remaining -= chunk;
+        await placeOrder(state, {
+          symbol,
+          side: 'buy',
+          type: 'market',
+          notional: chunk.toFixed(2),
+        });
+      }
     } else if (heldQty > 0) {
-      const sellFraction = Math.min(1, Math.abs(delta) / heldValue);
-      const qty =
-        sellFraction >= 0.999 ? String(pos.qty) : (heldQty * sellFraction).toFixed(8);
-      if (Number(qty) > 0) {
+      const sellValue = Math.min(heldValue, Math.abs(delta));
+      const sellQtyTotal = heldQty * (sellValue / heldValue);
+      let remainingValue = sellValue;
+      let remainingQty = sellQtyTotal;
+      while (remainingValue > 1 && remainingQty > 0) {
+        const chunkValue = Math.min(maxChunk, remainingValue);
+        const isLast = chunkValue >= remainingValue - 1;
+        const qty = isLast
+          ? sellValue >= heldValue - 1
+            ? String(pos.qty)
+            : remainingQty.toFixed(8)
+          : (sellQtyTotal * (chunkValue / sellValue)).toFixed(8);
+        if (Number(qty) <= 0) break;
         await placeOrder(state, { symbol, side: 'sell', type: 'market', qty });
+        remainingQty -= Number(qty);
+        remainingValue -= chunkValue;
       }
     }
   }

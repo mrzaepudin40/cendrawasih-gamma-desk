@@ -31,7 +31,8 @@ test('basket weights sum to one and tilt to strength', () => {
 test('exposure locks in ahead of target and flattens at the end', () => {
   const base = { targetReturn: 0.0012, avgTrend: 0 };
   assert.equal(targetExposure({ ...base, returnSoFar: 0.002, hoursLeft: 5 }), 0.05);
-  assert.equal(targetExposure({ ...base, returnSoFar: 0, hoursLeft: 0.2 }), 0);
+  assert.equal(targetExposure({ ...base, returnSoFar: 0.001, hoursLeft: 0.2 }), 0);
+  assert.equal(targetExposure({ ...base, returnSoFar: -0.001, hoursLeft: 0.2 }), 0.5);
   assert.ok(
     targetExposure({ ...base, returnSoFar: 0.001, hoursLeft: 5 }) <
       targetExposure({ ...base, returnSoFar: 0, hoursLeft: 5 }),

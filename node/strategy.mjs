@@ -90,7 +90,7 @@ export function basketWeights(trends) {
  * - Final minutes: flat. Closing equity in cash cannot be marked down.
  */
 export function targetExposure({ returnSoFar, hoursLeft, targetReturn, avgTrend }) {
-  if (hoursLeft <= 0.3) return 0;
+  if (hoursLeft <= 0.3) return returnSoFar > 0.0002 ? 0 : 0.5;
   if (returnSoFar >= targetReturn) return 0.05;
   if (returnSoFar >= targetReturn * 0.75) return hoursLeft < 1.5 ? 0.08 : 0.16;
   if (hoursLeft < 1 && returnSoFar > targetReturn * 0.35) return 0.12;
